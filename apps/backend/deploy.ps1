@@ -58,6 +58,8 @@ $target = if ($Env -eq 'prod') {
 
 Write-Step "Backend $Env deploy of $releaseName ($shortSha) as App Engine version $version to $($target.Services -join ', ')"
 
+$schedulerOffServices = @('admin')
+
 $workDir = New-WorkDir "backend-$Env-$shortSha"
 $keysDir = Join-Path $workDir 'keys'
 $proxyProcess = $null
@@ -121,6 +123,8 @@ function Get-TemplateSettings {
         MESSAGE_CENTRAL_OTP_MESSAGE                   = Get-Setting 'MESSAGE_CENTRAL_OTP_MESSAGE'
         MESSAGE_CENTRAL_SMS_TEMPLATE_ID               = Get-Setting 'MESSAGE_CENTRAL_SMS_TEMPLATE_ID'
         MESSAGE_CENTRAL_CALLBACK_TOKEN                = Get-Setting 'MESSAGE_CENTRAL_CALLBACK_TOKEN'
+        DISABLE_SCHEDULERS                            = if ($ServiceName -in $schedulerOffServices) { 'true' } else { 'false' }
+        REDIS_DISABLED                                = 'true'
         SCHEDULER_TIMEZONE                            = Get-Setting 'SCHEDULER_TIMEZONE'
         NOTIFICATIONS_ENABLED                         = Get-Setting 'NOTIFICATIONS_ENABLED'
         BACKGROUND_JOB_RETENTION_DAYS                 = Get-Setting 'BACKGROUND_JOB_RETENTION_DAYS'
