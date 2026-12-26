@@ -1,14 +1,16 @@
-# Checks the scripts of this repository on every pull request: PowerShell parse and PSScriptAnalyzer (tools/check-scripts.ps1), and actionlint on this repository's workflows. GitHub-hosted only: this repository is public, so it never runs on a self-hosted runner.
+# Checks the scripts of this repository on every pull request to main and every push to main (runs on main are never cancelled): PowerShell parse and PSScriptAnalyzer (tools/check-scripts.ps1), and actionlint on this repository's workflows. GitHub-hosted only: this repository is public, so it never runs on a self-hosted runner.
 name: Check
 
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
+  group: check-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'latest' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
