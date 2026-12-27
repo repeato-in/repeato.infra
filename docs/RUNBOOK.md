@@ -73,7 +73,7 @@ The deploy scripts load their key file themselves and run in a child process, so
 
 Names each script needs (staging `_STAGING`, production `_PROD`):
 
-- backend: `GCP_PROJECT` (GitHub: `GCP_PROJECT_ID`), `GCP_SA_KEY_FILE` (GitHub: `GCP_SA_KEY`, JSON), `GCLOUD_SQL_KEY_FILE` (GitHub: `GCP_CLOUD_SQL_SA_KEY`, else the `GCP_SA_KEY`), `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME_*`, `RAZORPAY_KEY_ID_*`, `RAZORPAY_KEY_SECRET_*`, `RAZORPAY_WEBHOOK_SECRET_*`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `MESSAGING_ENABLED_*`, `OTP_BYPASS_*`, `PRIMARY_MESSAGING_PROVIDER`, `AUTHKEY_API_KEY`, `AUTHKEY_API_URL`, `AUTHKEY_SMS_API_URL`, `AUTHKEY_SENDER_ID`, `AUTHKEY_COUNTRY_CODE`; optional `FIXED_OTP_LOGIN_ENABLED_*`, `SMS_BYPASSED_NUMBERS_*`, `SMS_BYPASSED_OTP_*`, `FAST2SMS_*`, `MESSAGE_CENTRAL_*`, `MAPPLS_API_KEY`, `GOOGLE_PLACES_API_KEY`, `ANTHROPIC_API_KEY`, `OTP_LOG_HASH_KEY`, `SHARE_ADDRESS_SALT`, `ANDROID_APP_SHA256`, `APPLE_TEAM_ID` (GitHub variables or secrets), and the scheduler settings (defaults as before).
+- backend: `GCP_PROJECT` (GitHub: `GCP_PROJECT_ID`), `GCP_SA_KEY_FILE` (GitHub: `GCP_SA_KEY`, JSON), `GCLOUD_SQL_KEY_FILE` (GitHub: `GCP_CLOUD_SQL_SA_KEY`, else the `GCP_SA_KEY`), `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME_*`, `RAZORPAY_KEY_ID_*`, `RAZORPAY_KEY_SECRET_*`, `RAZORPAY_WEBHOOK_SECRET_*`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `MESSAGING_ENABLED_*`, `OTP_BYPASS_*`, `PRIMARY_MESSAGING_PROVIDER`, `AUTHKEY_API_KEY`, `AUTHKEY_API_URL`, `AUTHKEY_SMS_API_URL`, `AUTHKEY_SENDER_ID`, `AUTHKEY_COUNTRY_CODE`; optional `FIXED_OTP_LOGIN_ENABLED_*`, `SMS_BYPASSED_NUMBERS_*`, `SMS_BYPASSED_OTP_*`, `FAST2SMS_*`, `MESSAGE_CENTRAL_*`, `MAPPLS_API_KEY`, `GOOGLE_PLACES_API_KEY`, `ANTHROPIC_API_KEY`, `OTP_LOG_HASH_KEY`, `SHARE_ADDRESS_SALT`, `ANDROID_APP_SHA256`, `APPLE_TEAM_ID`, `CLOUD_SQL_INSTANCE_*` (the Cloud SQL connection name `project:region:instance`; default `<GCP_PROJECT>:us-central1:repeato-db`, the one every environment uses today, G735) (GitHub variables or secrets), and the scheduler settings (defaults as before).
 - console and partner: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_*`, `NEXT_PUBLIC_API_URL_*`, optional `NEXT_PUBLIC_GOOGLE_MAPS_API`.
 - customer: `PUBLIC_BASE_URL_*`, `BASE_URL_*`, `RAZORPAY_API_KEY_*`, `GOOGLE_MAPS_API_KEY_*`, `FIREBASE_SERVICE_ACCOUNT_*_JSON` (GitHub: `FIREBASE_SERVICE_ACCOUNT_*`, JSON).
 
@@ -90,6 +90,14 @@ The removed backend workflows `db-clean.yml` and `db-clean-seed.yml` (and `db-re
 1. GCP → IAM → Service accounts → `repeato-cloud-db-mysql` → Keys: create a new key, put it in `repeato-data\keys\repeato-cloud-db-mysql.json` (and the GitHub secret `GCP_CLOUD_SQL_SA_KEY` if you use one), then delete the old key (id starting `64152669`).
 2. Cloud SQL → `repeato-db` → Users → `repeato`: set a new password; update `DB_PASSWORD` in the backend key file and the GitHub secret. If production uses the same user and password, plan this as a short maintenance step (deploy staging and production right after with the new value).
 3. Razorpay dashboard (test mode): regenerate the test key; update `RAZORPAY_KEY_*_STAGING` wherever that test key was used.
+
+The backend's committed `app.yaml` (service `api-dev`) held, in plain text, a database password, a Razorpay test key id and secret and a Razorpay webhook secret (G736). The branch `fix/untrack-app-yaml` of `repeato.backend` stops tracking it (`.gitignore` already lists it; your local file stays). Nothing deploys `api-dev` any more: there is no dev deploy (owner decision 2026-11-11), and staging and production render `app.yaml` from `app.yaml.template` with the values of section 5, so no new secret is needed for it. After merging that branch:
+
+1. If the password in that `app.yaml` is the one of section 6.1 step 2 (the same user `repeato`; check, do not paste it anywhere), step 2 covers it. If it is another user, Cloud SQL → `repeato-db` → Users: set a new password for that user or delete the user once `api-dev` is gone.
+2. Razorpay dashboard (test mode): regenerate the test key used there and update `RAZORPAY_KEY_ID_STAGING` and `RAZORPAY_KEY_SECRET_STAGING` if staging uses the same key. Webhooks → the webhook that points at `api-dev`: delete it; if staging shares its secret, set a new secret on the staging webhook and in `RAZORPAY_WEBHOOK_SECRET_STAGING`, then deploy staging.
+3. Retire `api-dev` (`retire-cloud-dev.md`), so no running service keeps the old values.
+4. Optional: remove `app.yaml` from the `repeato.backend` history (`git filter-repo --path app.yaml --invert-paths`, then a force push and a fresh clone for everyone). The rotation above is what matters; the history clean-up only hides values that no longer work.
+
 
 ### 6.2 This repository
 
