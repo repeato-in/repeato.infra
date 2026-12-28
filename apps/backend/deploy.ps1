@@ -76,6 +76,7 @@ function Get-TemplateSettings {
         SERVICE_NAME                                  = $ServiceName
         NODE_ENV                                      = $nodeEnv
         DB_NAME                                       = Get-Setting "DB_NAME_$suffix"
+        CLOUD_SQL_INSTANCE                            = Get-Setting "CLOUD_SQL_INSTANCE_$suffix"
         DB_USERNAME                                   = Get-Setting 'DB_USERNAME'
         DB_PASSWORD                                   = Get-Setting 'DB_PASSWORD'
         RAZORPAY_KEY_ID                               = Get-Setting "RAZORPAY_KEY_ID_$suffix"
@@ -219,6 +220,7 @@ try {
 
     Assert-EnvSet @('GCP_PROJECT', 'GCP_SA_KEY_FILE', "DB_NAME_$suffix", 'DB_USERNAME', 'DB_PASSWORD', "RAZORPAY_KEY_ID_$suffix", "RAZORPAY_KEY_SECRET_$suffix", "RAZORPAY_WEBHOOK_SECRET_$suffix", 'JWT_SECRET', 'JWT_REFRESH_SECRET', "MESSAGING_ENABLED_$suffix", "OTP_BYPASS_$suffix", 'PRIMARY_MESSAGING_PROVIDER', 'AUTHKEY_API_KEY', 'AUTHKEY_API_URL', 'AUTHKEY_SMS_API_URL', 'AUTHKEY_SENDER_ID', 'AUTHKEY_COUNTRY_CODE', 'GCLOUD_SQL_KEY_FILE')
 
+    Set-EnvDefault "CLOUD_SQL_INSTANCE_$suffix" "$(Get-EnvValue 'GCP_PROJECT'):us-central1:repeato-db"
     Set-EnvDefault "SMS_BYPASSED_NUMBERS_$suffix" ''
     Set-EnvDefault "SMS_BYPASSED_OTP_$suffix" ''
     Set-EnvDefault 'MAPPLS_API_KEY' '' -Warning 'MAPPLS_API_KEY is not set: place search will fall back to our own societies, pincodes and cities.'
@@ -280,7 +282,7 @@ try {
             throw "Something already listens on 127.0.0.1:$proxyPort. Stop it (or set CLOUD_SQL_PROXY_PORT) so the migrations cannot reach the wrong database."
         }
         $proxyExe = Get-ProxyPath
-        $proxyArgs = @("--credentials-file=$env:GCLOUD_SQL_KEY_FILE", "--port=$proxyPort", "$($env:GCP_PROJECT):us-central1:repeato-db")
+        $proxyArgs = @("--credentials-file=$env:GCLOUD_SQL_KEY_FILE", "--port=$proxyPort", (Get-EnvValue "CLOUD_SQL_INSTANCE_$suffix"))
         if (Test-DryRun) {
             Write-Host "[dry-run] $(Format-Command $proxyExe $proxyArgs)" -ForegroundColor DarkGray
         } else {
